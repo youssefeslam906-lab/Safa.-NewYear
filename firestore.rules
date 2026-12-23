@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'youssefeslam906@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidGiftSettings(data) {
+      return data.keys().hasAll([
+          'recipientName',
+          'senderName',
+          'countdownTargetIso',
+          'allowEarlyOpen',
+          'letterLines',
+          'finalQuestion',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recipientName',
+          'senderName',
+          'countdownTargetIso',
+          'countdownSubtitle',
+          'allowEarlyOpen',
+          'envelopeHint',
+          'letterLines',
+          'finalQuestion',
+          'finalSubtitle',
+          'songUrl',
+          'updatedAt'
+        ])
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 60
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.countdownTargetIso is string && data.countdownTargetIso.size() >= 10 && data.countdownTargetIso.size() <= 40
+        && data.countdownTargetIso.matches('^[0-9T:Z+\\-.]+$')
+        && isOptionalString(data, 'countdownSubtitle', 160)
+        && data.allowEarlyOpen is bool
+        && isOptionalString(data, 'envelopeHint', 80)
+        && data.letterLines is list && data.letterLines.size() >= 1 && data.letterLines.size() <= 12
+        && data.letterLines[0] is string && data.letterLines[0].size() <= 500
+        && data.finalQuestion is string && data.finalQuestion.size() >= 1 && data.finalQuestion.size() <= 120
+        && isOptionalString(data, 'finalSubtitle', 160)
+        && isOptionalString(data, 'songUrl', 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll(['themeVariant', 'order', 'createdAt'])
+        && data.keys().hasOnly(['monthLabel', 'caption', 'imageUrl', 'themeVariant', 'order', 'createdAt'])
+        && isOptionalString(data, 'monthLabel', 40)
+        && isOptionalString(data, 'caption', 200)
+        && isOptionalString(data, 'imageUrl', 350000)
+        && data.themeVariant in ['rose', 'gold', 'twilight', 'crimson', 'moon', 'spark']
+        && data.order is number && data.order >= 0 && data.order <= 999
+        && data.createdAt is timestamp;
+    }
+
+    function isValidResponseCreate(data) {
+      return data.keys().hasAll(['choice', 'hesitationCount', 'createdAt'])
+        && data.keys().hasOnly(['choice', 'hesitationCount', 'senderTag', 'note', 'createdAt'])
+        && data.choice in ['yes', 'thinking', 'no']
+        && data.hesitationCount is number && data.hesitationCount >= 0 && data.hesitationCount <= 500
+        && isOptionalString(data, 'senderTag', 60)
+        && isOptionalString(data, 'note', 300)
+        && data.createdAt == request.time;
+    }
+
+    function isValidMessageCreate(data) {
+      return data.keys().hasAll(['body', 'mood', 'senderName', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['body', 'mood', 'senderName', 'isRead', 'createdAt'])
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.mood in ['yes', 'thinking', 'no', 'love']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.isRead == false
+        && data.createdAt == request.time;
+    }
+
+    function isValidMessageUpdate(data) {
+      return data.keys().hasAll(['body', 'mood', 'senderName', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['body', 'mood', 'senderName', 'isRead', 'createdAt'])
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.mood in ['yes', 'thinking', 'no', 'love']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Gift Display Settings (Public Read, Admin Write) ----
+    match /settings/{docId} {
+      allow get: if isValidId(docId) && docId == 'gift';
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && docId == 'gift'
+        && isValidGiftSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && docId == 'gift'
+        && isValidGiftSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'recipientName',
+          'senderName',
+          'countdownTargetIso',
+          'countdownSubtitle',
+          'allowEarlyOpen',
+          'envelopeHint',
+          'letterLines',
+          'finalQuestion',
+          'finalSubtitle',
+          'songUrl',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(docId) && docId == 'gift';
+    }
+
+    // ---- Polaroid Memories Gallery (Public Read, Admin Write) ----
+    match /memories/{memoryId} {
+      allow get: if isValidId(memoryId);
+      allow list: if resource.data.order >= 0;
+      allow create: if isAdmin()
+        && isValidId(memoryId)
+        && isValidMemory(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(memoryId)
+        && isValidMemory(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'monthLabel',
+          'caption',
+          'imageUrl',
+          'themeVariant',
+          'order'
+        ]);
+      allow delete: if isAdmin() && isValidId(memoryId);
+    }
+
+    // ---- Choice Responses (Public Create Only, Admin Read/Manage) ----
+    match /responses/{responseId} {
+      allow get: if isAdmin() && isValidId(responseId);
+      allow list: if isAdmin() && resource.data.choice in ['yes', 'thinking', 'no'];
+      allow create: if isValidId(responseId)
+        && isValidResponseCreate(incoming());
+      allow delete: if isAdmin() && isValidId(responseId);
+    }
+
+    // ---- Heartfelt Messages from Safaa (Public Create Only, Admin Read/Manage) ----
+    match /messages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin() && resource.data.mood in ['yes', 'thinking', 'no', 'love'];
+      allow create: if isValidId(messageId)
+        && isValidMessageCreate(incoming());
+      allow update: if isAdmin()
+        && isValidId(messageId)
+        && isValidMessageUpdate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().body == existing().body
+        && incoming().mood == existing().mood
+        && incoming().senderName == existing().senderName
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // ---- Admin Directory ----
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+    }
+  }
+}

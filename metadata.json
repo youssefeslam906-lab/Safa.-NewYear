@@ -1,0 +1,6 @@
+{
+  "name": "هدية 2027 لصفا",
+  "description": "صفحة هدية رومانسية للعام الجديد 2027 باسم صفا مع أغنية مدمجة وذكريات السنة ورسالة خاصة ولوحة تحكم مرتبطة بقاعدة البيانات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

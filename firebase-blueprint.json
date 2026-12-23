@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "GiftSettings": {
+      "title": "GiftSettings",
+      "description": "Display configuration for Safaa's New Year 2027 gift page.",
+      "type": "object",
+      "properties": {
+        "recipientName": {
+          "type": "string",
+          "description": "Name of the gift recipient.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Signature name of the sender.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "countdownTargetIso": {
+          "type": "string",
+          "description": "ISO timestamp for the countdown target.",
+          "maxLength": 40,
+          "pattern": "^[0-9T:Z+\\-.]+$"
+        },
+        "countdownSubtitle": {
+          "type": "string",
+          "description": "Subtitle displayed under the countdown boxes.",
+          "maxLength": 160
+        },
+        "allowEarlyOpen": {
+          "type": "boolean",
+          "description": "Allows opening the gift before the countdown reaches zero."
+        },
+        "envelopeHint": {
+          "type": "string",
+          "description": "Hint text beneath the sealed envelope.",
+          "maxLength": 80
+        },
+        "letterLines": {
+          "type": "array",
+          "description": "Paragraph lines shown inside the parchment letter card."
+        },
+        "finalQuestion": {
+          "type": "string",
+          "description": "Main question displayed in the decision section.",
+          "maxLength": 120
+        },
+        "finalSubtitle": {
+          "type": "string",
+          "description": "Subtitle displayed after clicking Yes.",
+          "maxLength": 160
+        },
+        "songUrl": {
+          "type": "string",
+          "description": "URL or relative asset path for the background song.",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last settings update."
+        }
+      },
+      "required": [
+        "recipientName",
+        "senderName",
+        "countdownTargetIso",
+        "allowEarlyOpen",
+        "letterLines",
+        "finalQuestion",
+        "updatedAt"
+      ]
+    },
+    "MemoryCard": {
+      "title": "MemoryCard",
+      "description": "A Polaroid photo card hanging on the fairy-light gallery.",
+      "type": "object",
+      "properties": {
+        "monthLabel": {
+          "type": "string",
+          "description": "Optional label displayed under the polaroid photo.",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "caption": {
+          "type": "string",
+          "description": "Short romantic Arabic caption for the memory.",
+          "maxLength": 200
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "HTTPS image URL or compressed JPEG data URL for the polaroid photo.",
+          "maxLength": 350000
+        },
+        "themeVariant": {
+          "type": "string",
+          "enum": ["rose", "gold", "twilight", "crimson", "moon", "spark"],
+          "description": "Fallback artwork theme when no image URL is provided."
+        },
+        "order": {
+          "type": "number",
+          "description": "Sort order index (0-999)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memory was created."
+        }
+      },
+      "required": ["themeVariant", "order", "createdAt"]
+    },
+    "ChoiceResponse": {
+      "title": "ChoiceResponse",
+      "description": "Safaa's recorded response to continuing 2027 together.",
+      "type": "object",
+      "properties": {
+        "choice": {
+          "type": "string",
+          "enum": ["yes", "thinking", "no"],
+          "description": "Selected answer."
+        },
+        "hesitationCount": {
+          "type": "number",
+          "description": "Number of times the playful thinking button was clicked."
+        },
+        "senderTag": {
+          "type": "string",
+          "description": "Optional display name tag for the respondent.",
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional short note attached to the choice.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the choice was submitted."
+        }
+      },
+      "required": ["choice", "hesitationCount", "createdAt"]
+    },
+    "HeartMessage": {
+      "title": "HeartMessage",
+      "description": "Heartfelt message sent by Safaa from the bottom section of the gift page.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "Full text of the heartfelt message.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["yes", "thinking", "no", "love"],
+          "description": "Feeling tag chosen alongside the message."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Name entered by the sender (defaults to صفا).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether the admin has marked the message as read."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was sent."
+        }
+      },
+      "required": ["body", "mood", "senderName", "isRead", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Optional database-managed admin record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/gift": {
+      "schema": { "$ref": "#/entities/GiftSettings" },
+      "description": "Publicly readable, admin-editable gift page configuration."
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryCard" },
+      "description": "Publicly readable, admin-editable Polaroid memories."
+    },
+    "/responses/{responseId}": {
+      "schema": { "$ref": "#/entities/ChoiceResponse" },
+      "description": "Public-create choice submissions; readable and manageable strictly by admin."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/HeartMessage" },
+      "description": "Public-create heartfelt messages; readable and manageable strictly by admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory checked for privileged operations."
+    }
+  }
+}
